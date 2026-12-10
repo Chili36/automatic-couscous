@@ -108,6 +108,21 @@ class HierarchyHelper {
     }
 
     /**
+     * Check if a term is reportable in a specific hierarchy: it is in the
+     * hierarchy AND its `reportable` flag there is set. Terms dismissed from
+     * a hierarchy can stay in it with reportable = 0.
+     */
+    async isReportableIn(termCode, hierarchyCode) {
+        const result = await this.db.get(`
+            SELECT 1 FROM term_hierarchies
+            WHERE term_code = ? AND hierarchy_code = ? AND reportable = 1
+            LIMIT 1
+        `, [termCode, hierarchyCode]);
+
+        return !!result;
+    }
+
+    /**
      * Get the parent of a term in a specific hierarchy
      */
     async getParent(termCode, hierarchyCode) {

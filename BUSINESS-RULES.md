@@ -239,9 +239,9 @@ Common facet prefixes:
 
 ### BR08: Non-Reportable Terms Forbidden
 **Severity**: HIGH/HIGH _(Hard warning – treated as critical)_
-**Applies to**: All terms not in reporting hierarchy
+**Applies to**: All terms not reportable in the target hierarchy
 
-**Rule**: Terms must belong to the reporting hierarchy to be used (unless dismissed).
+**Rule**: The base term must be reportable in the target hierarchy (unless dismissed). The caller sets the target with `targetHierarchy` (`expo` for consumption data, `report` for chemical monitoring; EFSA FoodEx2 revision 2, p29 and p42), and the check reads `term_hierarchies.reportable`. Without a target, the term must only be in the reporting hierarchy (legacy behaviour).
 
 **Purpose**: Ensures only approved terms are used for official reporting.
 

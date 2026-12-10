@@ -119,9 +119,18 @@ POST /api/validate
 Content-Type: application/json
 
 {
-  "code": "A0EZJ#F28.A07KS"
+  "code": "A0EZJ#F28.A07KS",
+  "targetHierarchy": "expo"
 }
 ```
+
+`targetHierarchy` is optional. It names the hierarchy the code is meant for
+(`expo` for consumption data, `report` for chemical monitoring, or another
+base hierarchy such as `feed`). BR08 then checks that the base term is
+reportable in that hierarchy. Without it, BR08 only checks that the base term
+is in the reporting hierarchy, as before. The response's `targetHierarchy`
+says which hierarchy was checked and whether it was requested. The batch and
+export endpoints accept the same field.
 
 ### Validate Batch
 ```bash

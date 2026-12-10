@@ -42,7 +42,7 @@ class FoodEx2Service {
             await FoodEx2Validator.create(this.db, validatorOptions) : 
             this.validator;
 
-        return await validator.validateCode(code);
+        return await validator.validateCode(code, { targetHierarchy: options.targetHierarchy });
     }
 
     /**
@@ -54,7 +54,9 @@ class FoodEx2Service {
         }
 
         const progressCallback = options.onProgress || null;
-        return await this.validator.validateBatch(codes, progressCallback);
+        return await this.validator.validateBatch(codes, progressCallback, {
+            targetHierarchy: options.targetHierarchy
+        });
     }
 
     /**

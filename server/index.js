@@ -26,7 +26,7 @@ async function initializeService() {
 // API Routes - maintaining compatibility with original API
 app.post('/api/validate', async (req, res) => {
     try {
-        const { code, context = 'ICT' } = req.body;
+        const { code, context = 'ICT', targetHierarchy } = req.body;
         
         if (!code) {
             return res.status(400).json({ 
@@ -35,7 +35,7 @@ app.post('/api/validate', async (req, res) => {
         }
 
         console.log(`Validating code: ${code}`);
-        const result = await req.app.locals.foodex2Service.validateCode(code, { context });
+        const result = await req.app.locals.foodex2Service.validateCode(code, { context, targetHierarchy });
         console.log(`Validation complete for: ${code}`);
         
         // Format response to match original API
@@ -51,9 +51,13 @@ app.post('/api/validate', async (req, res) => {
             facetInterpretations: result.facetInterpretations || [],
             cleanedCode: result.cleanedCode || result.originalCode,
             interpretedDescription: result.interpretedDescription,
-            severity: result.severity
+            severity: result.severity,
+            targetHierarchy: result.targetHierarchy
         });
     } catch (error) {
+        if (error.statusCode === 400) {
+            return res.status(400).json({ error: error.message });
+        }
         console.error('Validation error:', error);
         console.error('Stack trace:', error.stack);
         res.status(500).json({ 
@@ -66,7 +70,7 @@ app.post('/api/validate', async (req, res) => {
 
 app.post('/api/validate/batch', async (req, res) => {
     try {
-        const { codes } = req.body;
+        const { codes, targetHierarchy } = req.body;
 
         if (!codes || !Array.isArray(codes)) {
             return res.status(400).json({
@@ -74,7 +78,7 @@ app.post('/api/validate/batch', async (req, res) => {
             });
         }
 
-        const results = await req.app.locals.foodex2Service.validateBatch(codes);
+        const results = await req.app.locals.foodex2Service.validateBatch(codes, { targetHierarchy });
         const stats = req.app.locals.foodex2Service.validator.getValidationStats(results);
 
         res.json({
@@ -82,6 +86,9 @@ app.post('/api/validate/batch', async (req, res) => {
             statistics: stats
         });
     } catch (error) {
+        if (error.statusCode === 400) {
+            return res.status(400).json({ error: error.message });
+        }
         console.error('Batch validation error:', error);
         res.status(500).json({
             error: 'Batch validation failed',
@@ -92,7 +99,7 @@ app.post('/api/validate/batch', async (req, res) => {
 
 app.post('/api/validate/export', async (req, res) => {
     try {
-        const { codes, format = 'csv' } = req.body || {};
+        const { codes, format = 'csv', targetHierarchy } = req.body || {};
 
         if (!codes || !Array.isArray(codes) || codes.length === 0) {
             return res.status(400).json({
@@ -101,7 +108,7 @@ app.post('/api/validate/export', async (req, res) => {
         }
 
         const service = req.app.locals.foodex2Service;
-        const results = await service.validateBatch(codes);
+        const results = await service.validateBatch(codes, { targetHierarchy });
         const formatted = service.validator.formatForExcel(results);
 
         if (!Array.isArray(formatted) || formatted.length === 0) {
@@ -123,7 +130,8 @@ app.post('/api/validate/export', async (req, res) => {
             'Warnings',
             'Soft Warnings',
             'Info Messages',
-            'Cleaned Code'
+            'Cleaned Code',
+            'Target Hierarchy'
         ];
 
         if (format === 'xlsx') {
@@ -144,6 +152,9 @@ app.post('/api/validate/export', async (req, res) => {
         res.setHeader('Content-Disposition', 'attachment; filename="foodex2-validation-results.csv"');
         return res.send(csv);
     } catch (error) {
+        if (error.statusCode === 400) {
+            return res.status(400).json({ error: error.message });
+        }
         console.error('Export error:', error);
         res.status(500).json({
             error: 'Failed to export results',
@@ -159,7 +170,7 @@ const BUSINESS_RULE_METADATA = [
     { id: 'BR05', name: 'F27 Derivative Restriction', description: 'F27 must be more specific for derivatives' },
     { id: 'BR06', name: 'F01 Requires F27', description: 'Source requires source-commodities in derivatives' },
     { id: 'BR07', name: 'F01 Single F27', description: 'Source with single source-commodity only' },
-    { id: 'BR08', name: 'Reporting Hierarchy', description: 'Term must belong to reporting hierarchy' },
+    { id: 'BR08', name: 'Reporting Hierarchy', description: 'Base term must be reportable in the target hierarchy (default: member of the reporting hierarchy)' },
     { id: 'BR10', name: 'Non-Specific Terms', description: 'Non-specific terms discouraged' },
     { id: 'BR11', name: 'Generic Process', description: 'Generic process terms discouraged' },
     { id: 'BR12', name: 'Ingredient Restrictions', description: 'F04 restrictions for raw/derivative' },

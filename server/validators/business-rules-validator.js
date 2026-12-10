@@ -12,8 +12,9 @@ class BusinessRulesValidator {
     /**
      * Run all applicable business rules
      */
-    async validateBusinessRules(baseTerm, explicitFacets, context = 'ICT') {
+    async validateBusinessRules(baseTerm, explicitFacets, context = 'ICT', options = {}) {
         const warnings = [];
+        const targetHierarchy = options.targetHierarchy || null;
 
         // Run each business rule
         await this.checkBR01(baseTerm, explicitFacets, warnings);
@@ -23,7 +24,7 @@ class BusinessRulesValidator {
         await this.checkBR05(baseTerm, explicitFacets, warnings);
         await this.checkBR06(baseTerm, explicitFacets, warnings);
         await this.checkBR07(baseTerm, explicitFacets, warnings);
-        await this.checkBR08(baseTerm, warnings);
+        await this.checkBR08(baseTerm, warnings, targetHierarchy);
         // BR09 is empty
         await this.checkBR10(baseTerm, warnings);
         await this.checkBR11(baseTerm, explicitFacets, warnings);
@@ -179,16 +180,32 @@ class BusinessRulesValidator {
     /**
      * BR08: Non-reportable terms check
      */
-    async checkBR08(baseTerm, warnings) {
+    async checkBR08(baseTerm, warnings, targetHierarchy = null) {
         if (baseTerm.dismissed) return; // Skip if dismissed
 
-        const hasReporting = await this.hierarchyHelper.belongsToHierarchy(
-            baseTerm.code, 
-            'report'
-        );
+        // No target hierarchy given: legacy check, membership in `report`.
+        if (!targetHierarchy) {
+            const inReporting = await this.hierarchyHelper.belongsToHierarchy(
+                baseTerm.code,
+                'report'
+            );
+            if (!inReporting) {
+                warnings.push(this.createWarning('BR08', baseTerm.code));
+            }
+            return;
+        }
 
-        if (!hasReporting) {
-            warnings.push(this.createWarning('BR08', baseTerm.code));
+        // Target hierarchy given: the term must be reportable in it.
+        const reportable = await this.hierarchyHelper.isReportableIn(
+            baseTerm.code,
+            targetHierarchy.code
+        );
+        if (!reportable) {
+            const warning = this.createWarning('BR08', baseTerm.code);
+            const label = (targetHierarchy.label || targetHierarchy.code).toLowerCase();
+            warning.message = warning.message.replace(/the reporting hierarchy/i, `the ${label}`);
+            warning.targetHierarchy = targetHierarchy.code;
+            warnings.push(warning);
         }
     }
 
