@@ -12,6 +12,19 @@ let currentFilter = 'all'
 let currentStatistics = null
 let lastValidation = null
 
+// Only the latest request may update the results. A slower, older response
+// (for example for the hierarchy selected before a change) is dropped.
+let latestRequest = 0
+
+function beginRequest() {
+  showLoading()
+  return ++latestRequest
+}
+
+function isLatestRequest(request) {
+  return request === latestRequest
+}
+
 // Target hierarchies: the hierarchy a code is checked against depends on what
 // the data is for. Reporting is the default (and the one EFSA's ICT uses).
 const DEFAULT_HIERARCHY = 'report'
@@ -383,13 +396,15 @@ async function validateSingle() {
     return
   }
 
-  showLoading()
-  
+  const request = beginRequest()
+
   try {
     lastValidation = validateSingle
     const response = await api.post('/validate', { code, targetHierarchy: getTargetHierarchy() })
+    if (!isLatestRequest(request)) return
     displayResults([response.data])
   } catch (error) {
+    if (!isLatestRequest(request)) return
     showError(error.response?.data?.error || error.message)
   }
 }
@@ -404,13 +419,15 @@ async function validateBatch() {
 
   const codes = codesText.split('\n').map(c => c.trim()).filter(c => c)
 
-  showLoading()
+  const request = beginRequest()
 
   try {
     lastValidation = validateBatch
     const response = await api.post('/validate/batch', { codes, targetHierarchy: getTargetHierarchy() })
+    if (!isLatestRequest(request)) return
     displayResults(response.data.results, response.data.statistics)
   } catch (error) {
+    if (!isLatestRequest(request)) return
     showError(error.response?.data?.error || error.message)
   }
 }
@@ -423,12 +440,14 @@ async function lookupCode() {
     return
   }
 
-  showLoading()
+  const request = beginRequest()
 
   try {
     const response = await api.get(`/term/${encodeURIComponent(code)}`)
+    if (!isLatestRequest(request)) return
     displaySearchResults([response.data])
   } catch (error) {
+    if (!isLatestRequest(request)) return
     showError(error.response?.data?.error || error.message)
   }
 }
@@ -441,16 +460,18 @@ async function searchText() {
     return
   }
 
-  showLoading()
+  const request = beginRequest()
 
   try {
     const response = await api.get(`/search?q=${encodeURIComponent(query)}`)
+    if (!isLatestRequest(request)) return
     if (response.data && response.data.length > 0) {
       displaySearchResults(response.data)
     } else {
       showError('No results found')
     }
   } catch (error) {
+    if (!isLatestRequest(request)) return
     showError(error.response?.data?.error || error.message)
   }
 }
