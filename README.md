@@ -124,13 +124,19 @@ Content-Type: application/json
 }
 ```
 
-`targetHierarchy` is optional. It names the hierarchy the code is meant for
-(`expo` for consumption data, `report` for chemical monitoring, or another
-base hierarchy such as `feed`). BR08 then checks that the base term is
-reportable in that hierarchy. Without it, BR08 only checks that the base term
-is in the reporting hierarchy, as before. The response's `targetHierarchy`
-says which hierarchy was checked and whether it was requested. The batch and
-export endpoints accept the same field.
+`targetHierarchy` is optional and defaults to `report`, the Reporting
+hierarchy, which is also the one EFSA's ICT uses. It names the hierarchy the
+code is meant for: `report` for chemical monitoring data, `expo` for food
+consumption data, or another base hierarchy such as `feed`. An unknown value
+returns 400.
+
+The base term must be reportable in that hierarchy. BR08 refuses a term that
+is not reportable there, and BR21 refuses a term that is dismissed there (see
+`BUSINESS-RULES.md`). The response's `targetHierarchy` gives the hierarchy
+that was checked (`code`, `label`), whether the caller asked for it
+(`requested`), and which of `report` and `expo` the base term is reportable
+in (`baseTermReportableIn`). The batch and export endpoints accept the same
+field. The web page shows the hierarchy above the input and above the results.
 
 ### Validate Batch
 ```bash

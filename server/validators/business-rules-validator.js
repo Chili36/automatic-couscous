@@ -14,7 +14,14 @@ class BusinessRulesValidator {
      */
     async validateBusinessRules(baseTerm, explicitFacets, context = 'ICT', options = {}) {
         const warnings = [];
-        const targetHierarchy = options.targetHierarchy || null;
+        // BR08 and BR21 are checked in the target hierarchy. ICT always uses
+        // the catalogue's default hierarchy, `report`.
+        const targetHierarchy = options.targetHierarchy ||
+            { code: 'report', label: 'Reporting hierarchy' };
+        const reportability = await this.hierarchyHelper.getReportability(
+            baseTerm,
+            targetHierarchy.code
+        );
 
         // Run each business rule
         await this.checkBR01(baseTerm, explicitFacets, warnings);
@@ -24,7 +31,7 @@ class BusinessRulesValidator {
         await this.checkBR05(baseTerm, explicitFacets, warnings);
         await this.checkBR06(baseTerm, explicitFacets, warnings);
         await this.checkBR07(baseTerm, explicitFacets, warnings);
-        await this.checkBR08(baseTerm, warnings, targetHierarchy);
+        await this.checkBR08(baseTerm, warnings, targetHierarchy, reportability);
         // BR09 is empty
         await this.checkBR10(baseTerm, warnings);
         await this.checkBR11(baseTerm, explicitFacets, warnings);
@@ -44,7 +51,7 @@ class BusinessRulesValidator {
         // BR18 is empty
         await this.checkBR19(baseTerm, explicitFacets, warnings);
         await this.checkBR20(baseTerm, warnings);
-        await this.checkBR21(baseTerm, warnings);
+        await this.checkBR21(baseTerm, warnings, targetHierarchy, reportability);
         await this.checkBR22(baseTerm, warnings);
         await this.checkBR23(baseTerm, warnings);
         await this.checkBR24(baseTerm, warnings);
@@ -180,33 +187,28 @@ class BusinessRulesValidator {
     /**
      * BR08: Non-reportable terms check
      */
-    async checkBR08(baseTerm, warnings, targetHierarchy = null) {
-        if (baseTerm.dismissed) return; // Skip if dismissed
+    async checkBR08(baseTerm, warnings, targetHierarchy, reportability) {
+        // Skipped for dismissed terms: BR21 reports those.
+        if (baseTerm.dismissed || reportability.dismissed) return;
+        if (reportability.reportable) return;
 
-        // No target hierarchy given: legacy check, membership in `report`.
-        if (!targetHierarchy) {
-            const inReporting = await this.hierarchyHelper.belongsToHierarchy(
-                baseTerm.code,
-                'report'
-            );
-            if (!inReporting) {
-                warnings.push(this.createWarning('BR08', baseTerm.code));
-            }
-            return;
-        }
+        // ICT treats a term that is not in the hierarchy at all as reportable
+        // (Term.isReportable defaults to true). We flag it: a term outside the
+        // target hierarchy cannot be reported in it. STRICT_ICT_PARITY=1
+        // restores the ICT behaviour.
+        if (!reportability.member && process.env.STRICT_ICT_PARITY === '1') return;
 
-        // Target hierarchy given: the term must be reportable in it.
-        const reportable = await this.hierarchyHelper.isReportableIn(
-            baseTerm.code,
-            targetHierarchy.code
+        const warning = this.createWarning('BR08', baseTerm.code);
+        warning.message = warning.message.replace(
+            /the reporting hierarchy/i,
+            `the ${this.hierarchyLabel(targetHierarchy)}`
         );
-        if (!reportable) {
-            const warning = this.createWarning('BR08', baseTerm.code);
-            const label = (targetHierarchy.label || targetHierarchy.code).toLowerCase();
-            warning.message = warning.message.replace(/the reporting hierarchy/i, `the ${label}`);
-            warning.targetHierarchy = targetHierarchy.code;
-            warnings.push(warning);
-        }
+        warning.targetHierarchy = targetHierarchy.code;
+        warnings.push(warning);
+    }
+
+    hierarchyLabel(hierarchy) {
+        return (hierarchy.label || hierarchy.code).toLowerCase();
     }
 
     /**
@@ -583,9 +585,15 @@ class BusinessRulesValidator {
     /**
      * BR21: Dismissed terms
      */
-    async checkBR21(baseTerm, warnings) {
-        if (baseTerm.dismissed) {
-            warnings.push(this.createWarning('BR21', baseTerm.code));
+    async checkBR21(baseTerm, warnings, targetHierarchy, reportability) {
+        if (baseTerm.dismissed || reportability.dismissed) {
+            const warning = this.createWarning('BR21', baseTerm.code);
+            warning.message = warning.message.replace(
+                /is dismissed\.$/,
+                `is dismissed in the ${this.hierarchyLabel(targetHierarchy)}.`
+            );
+            warning.targetHierarchy = targetHierarchy.code;
+            warnings.push(warning);
         }
     }
 

@@ -58,11 +58,20 @@ async function testValidation() {
                 expectedRule: 'BR17'
             },
             {
+                // A03MS Wine and wine-like drinks: a hierarchy term that is
+                // reportable in the reporting hierarchy, so only BR23 applies
                 name: 'Hierarchy base term triggers soft rule',
-                code: 'A000J',
+                code: 'A03MS',
                 expectedValid: true,
                 expectedSeverity: 'LOW',
                 expectedSoftWarnings: 1
+            },
+            {
+                // A000J is in the reporting hierarchy but not reportable there
+                name: 'Non-reportable hierarchy term is refused (BR08)',
+                code: 'A000J',
+                expectedValid: false,
+                expectedRule: 'BR08'
             }
         ];
 

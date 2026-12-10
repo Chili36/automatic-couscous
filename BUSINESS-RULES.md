@@ -241,7 +241,9 @@ Common facet prefixes:
 **Severity**: HIGH/HIGH _(Hard warning – treated as critical)_
 **Applies to**: All terms not reportable in the target hierarchy
 
-**Rule**: The base term must be reportable in the target hierarchy (unless dismissed). The caller sets the target with `targetHierarchy` (`expo` for consumption data, `report` for chemical monitoring; EFSA FoodEx2 revision 2, p29 and p42), and the check reads `term_hierarchies.reportable`. Without a target, the term must only be in the reporting hierarchy (legacy behaviour).
+**Rule**: The base term must be reportable in the target hierarchy. The target is `report` by default, as in ICT; the caller can set it with `targetHierarchy` (`expo` for consumption data, `report` for chemical monitoring; EFSA FoodEx2 revision 2, p29 and p42). The check reads `term_hierarchies.reportable`. Dismissed terms are skipped here and get BR21 instead.
+
+**ICT source**: `TermRules.isNotReportable` and `Term.isReportable` in `app.jar`. One deliberate difference: ICT treats a term that is not in the hierarchy at all as reportable and lets it pass. This validator gives it BR08. Set `STRICT_ICT_PARITY=1` to get the ICT behaviour.
 
 **Purpose**: Ensures only approved terms are used for official reporting.
 
@@ -400,9 +402,11 @@ All seven describe forms in which the raw structure has been destroyed. Other F0
 
 ### BR21: Dismissed Terms
 **Severity**: HIGH/HIGH _(Hard warning – treated as critical)_
-**Applies to**: All dismissed terms
+**Applies to**: All terms dismissed in the target hierarchy
 
-**Rule**: Dismissed terms cannot be used.
+**Rule**: Dismissed terms cannot be used. A term is dismissed in a hierarchy when it is in the hierarchy, is not reportable there, is not deprecated, and no term below it in that hierarchy is both reportable and not deprecated. A non-reportable term that still has reportable terms below it is a grouping term and gets BR08 instead. The target hierarchy is `report` by default, as in ICT (see BR08).
+
+**ICT source**: `TermRules.isDismissed` and `Term.isDismissed` in `app.jar`. MTX has no `DISMISSED` status, so the status alone cannot be used.
 
 **Purpose**: Prevents use of rejected terms.
 
