@@ -119,9 +119,24 @@ POST /api/validate
 Content-Type: application/json
 
 {
-  "code": "A0EZJ#F28.A07KS"
+  "code": "A0EZJ#F28.A07KS",
+  "targetHierarchy": "expo"
 }
 ```
+
+`targetHierarchy` is optional and defaults to `report`, the Reporting
+hierarchy, which is also the one EFSA's ICT uses. It names the hierarchy the
+code is meant for: `report` for chemical monitoring data, `expo` for food
+consumption data, or another base hierarchy such as `feed`. An unknown value
+returns 400.
+
+The base term must be reportable in that hierarchy. BR08 refuses a term that
+is not reportable there, and BR21 refuses a term that is dismissed there (see
+`BUSINESS-RULES.md`). The response's `targetHierarchy` gives the hierarchy
+that was checked (`code`, `label`), whether the caller asked for it
+(`requested`), and which of `report` and `expo` the base term is reportable
+in (`baseTermReportableIn`). The batch and export endpoints accept the same
+field. The web page shows the hierarchy above the input and above the results.
 
 ### Validate Batch
 ```bash

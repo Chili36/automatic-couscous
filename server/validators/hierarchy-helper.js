@@ -108,6 +108,51 @@ class HierarchyHelper {
     }
 
     /**
+     * Reportability of a term in a hierarchy, following ICT (app.jar,
+     * catalogue_object/Term.isReportable and Term.isDismissed):
+     *
+     * - member:     the term is in the hierarchy
+     * - reportable: the term is in the hierarchy and its `reportable` flag is set
+     * - dismissed:  the term is in the hierarchy, not reportable, not
+     *               deprecated, and no term below it in the hierarchy is both
+     *               reportable and not deprecated
+     *
+     * A non-reportable term that still has reportable terms below it is a
+     * grouping term, not a dismissed one.
+     */
+    async getReportability(term, hierarchyCode) {
+        const row = await this.db.get(`
+            SELECT reportable FROM term_hierarchies
+            WHERE term_code = ? AND hierarchy_code = ?
+        `, [term.code, hierarchyCode]);
+
+        if (!row) return { member: false, reportable: false, dismissed: false };
+        if (row.reportable) return { member: true, reportable: true, dismissed: false };
+        if (term.deprecated) return { member: true, reportable: false, dismissed: false };
+
+        const live = await this.db.get(`
+            WITH RECURSIVE subtree(code) AS (
+                SELECT term_code FROM term_hierarchies
+                WHERE parent_code = ? AND hierarchy_code = ?
+
+                UNION
+
+                SELECT th.term_code FROM term_hierarchies th
+                JOIN subtree s ON th.parent_code = s.code
+                WHERE th.hierarchy_code = ?
+            )
+            SELECT 1 FROM subtree s
+            JOIN term_hierarchies th
+              ON th.term_code = s.code AND th.hierarchy_code = ?
+            JOIN terms t ON t.term_code = s.code
+            WHERE th.reportable = 1 AND t.deprecated = 0
+            LIMIT 1
+        `, [term.code, hierarchyCode, hierarchyCode, hierarchyCode]);
+
+        return { member: true, reportable: false, dismissed: !live };
+    }
+
+    /**
      * Get the parent of a term in a specific hierarchy
      */
     async getParent(termCode, hierarchyCode) {

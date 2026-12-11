@@ -66,10 +66,70 @@ class FoodEx2Validator {
     /**
      * Validate a complete FoodEx2 code
      * @param {string} fullCode - Complete code (e.g., "A0EZF#F01.A077V$F28.A07XS")
+     * @param {Object} [options]
+     * @param {string} [options.targetHierarchy] - Hierarchy code to check
+     *   reportability against (e.g. 'report', 'expo'). Defaults to 'report',
+     *   the catalogue's default hierarchy and the one ICT always uses.
      * @returns {Object} Validation result
      */
-    async validateCode(fullCode) {
+    async validateCode(fullCode, options = {}) {
         await this.initialize();
+
+        const targetHierarchy = await this.resolveTargetHierarchy(options.targetHierarchy);
+        const result = await this.validateCodeWithHierarchy(fullCode, targetHierarchy);
+        result.targetHierarchy = {
+            ...targetHierarchy,
+            baseTermReportableIn: await this.getReportableHierarchies(result.baseTerm)
+        };
+        return result;
+    }
+
+    /**
+     * Which of the two data-purpose hierarchies (report, expo) the base term
+     * is reportable in. Lets callers tell a user that a term refused in one
+     * hierarchy is fine in the other.
+     */
+    async getReportableHierarchies(baseTerm) {
+        if (!baseTerm) return [];
+        const helper = this.businessRulesValidator.hierarchyHelper;
+        const reportableIn = [];
+        for (const code of ['report', 'expo']) {
+            const { reportable } = await helper.getReportability(baseTerm, code);
+            if (reportable) reportableIn.push(code);
+        }
+        return reportableIn;
+    }
+
+    /**
+     * Look up a target hierarchy by code; with no code, the reporting
+     * hierarchy. Only base hierarchies (report, expo, feed, ...) can be
+     * targets. Throws a 400-style error for unknown codes.
+     */
+    async resolveTargetHierarchy(code) {
+        if (code === undefined || code === null || code === '') {
+            const fallback = await this.db.get(
+                `SELECT code, label FROM hierarchies WHERE code = 'report'`
+            );
+            return {
+                code: 'report',
+                label: (fallback && fallback.label) || 'Reporting hierarchy',
+                requested: false
+            };
+        }
+
+        const hierarchy = await this.db.get(
+            `SELECT code, label FROM hierarchies WHERE code = ? AND applicability = 'base'`,
+            [String(code)]
+        );
+        if (!hierarchy) {
+            const error = new Error(`Unknown target hierarchy: ${code}`);
+            error.statusCode = 400;
+            throw error;
+        }
+        return { ...hierarchy, requested: true };
+    }
+
+    async validateCodeWithHierarchy(fullCode, targetHierarchy) {
 
         // Parse the code
         const { baseTermCode, facetString } = this.parseFullCode(fullCode);
@@ -84,7 +144,8 @@ class FoodEx2Validator {
         // Run business rules validation
         const brResult = await this.runBusinessRulesValidation(
             vbaResult.baseTerm,
-            vbaResult.cleanedFacets || []
+            vbaResult.cleanedFacets || [],
+            targetHierarchy
         );
 
         // Run soft rules validation
@@ -100,14 +161,16 @@ class FoodEx2Validator {
     /**
      * Validate multiple codes in batch
      */
-    async validateBatch(codes, progressCallback) {
+    async validateBatch(codes, progressCallback, options = {}) {
         await this.initialize();
+        // Resolve once so an unknown hierarchy fails before any work is done
+        await this.resolveTargetHierarchy(options.targetHierarchy);
 
         const results = [];
         const total = codes.length;
 
         for (let i = 0; i < codes.length; i++) {
-            const result = await this.validateCode(codes[i]);
+            const result = await this.validateCode(codes[i], options);
             results.push({
                 code: codes[i],
                 ...result
@@ -160,7 +223,7 @@ class FoodEx2Validator {
     /**
      * Run business rules validation
      */
-    async runBusinessRulesValidation(baseTerm, facets) {
+    async runBusinessRulesValidation(baseTerm, facets, targetHierarchy = null) {
         if (this.options.skipBusinessRules || !baseTerm) {
             return { warnings: [] };
         }
@@ -168,7 +231,8 @@ class FoodEx2Validator {
         const warnings = await this.businessRulesValidator.validateBusinessRules(
             baseTerm,
             facets,
-            this.options.context
+            this.options.context,
+            { targetHierarchy }
         );
 
         return { warnings };
@@ -435,7 +499,10 @@ class FoodEx2Validator {
             'Warnings': (result.warnings || []).map(w => w.message).join('; '),
             'Soft Warnings': (result.softWarnings || []).map(w => w.message).join('; '),
             'Info Messages': (result.infoWarnings || []).map(w => w.message).join('; '),
-            'Cleaned Code': result.cleanedCode || result.originalCode
+            'Cleaned Code': result.cleanedCode || result.originalCode,
+            'Target Hierarchy': result.targetHierarchy
+                ? `${result.targetHierarchy.code}${result.targetHierarchy.requested ? '' : ' (default)'}`
+                : ''
         }));
     }
 

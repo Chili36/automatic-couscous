@@ -10,6 +10,84 @@ const api = axios.create({
 let currentResults = []
 let currentFilter = 'all'
 let currentStatistics = null
+let lastValidation = null
+
+// Only the latest request may update the results. A slower, older response
+// (for example for the hierarchy selected before a change) is dropped.
+let latestRequest = 0
+
+function beginRequest() {
+  showLoading()
+  return ++latestRequest
+}
+
+function isLatestRequest(request) {
+  return request === latestRequest
+}
+
+// Target hierarchies: the hierarchy a code is checked against depends on what
+// the data is for. Reporting is the default (and the one EFSA's ICT uses).
+const DEFAULT_HIERARCHY = 'report'
+const targetHierarchies = {
+  report: { label: 'Reporting hierarchy', use: 'chemical monitoring data' },
+  expo: { label: 'Exposure hierarchy', use: 'food consumption data' }
+}
+
+function getTargetHierarchy() {
+  const checked = document.querySelector('input[name="target-hierarchy"]:checked')
+  return checked ? checked.value : DEFAULT_HIERARCHY
+}
+
+function describeHierarchy(code, label) {
+  const known = targetHierarchies[code]
+  return {
+    label: known ? known.label : (label || code),
+    use: known ? known.use : ''
+  }
+}
+
+function updateHierarchyNote() {
+  const picker = document.getElementById('hierarchy-picker')
+  const note = document.getElementById('hierarchy-note')
+  const isDefault = getTargetHierarchy() === DEFAULT_HIERARCHY
+  picker.classList.toggle('non-default', !isDefault)
+  note.textContent = isDefault
+    ? 'Codes are checked against the Reporting hierarchy unless you choose Exposure. ' +
+      'The base term must be reportable in the hierarchy you check against.'
+    : 'You are checking against the Exposure hierarchy, not the default. ' +
+      'Terms that are only reportable in the Reporting hierarchy, such as feed terms, are refused.'
+}
+
+// Banner above the results: which hierarchy the shown results were checked against
+function renderHierarchyBanner() {
+  const checked = currentResults.find(r => r.targetHierarchy)?.targetHierarchy
+  if (!checked) return ''
+  const { label, use } = describeHierarchy(checked.code, checked.label)
+  const isDefault = checked.code === DEFAULT_HIERARCHY
+  return `
+    <div class="hierarchy-banner ${isDefault ? '' : 'non-default'}" role="status">
+      <span>Checked against the <strong>${escapeHtml(label)}</strong>${use ? ` (${escapeHtml(use)})` : ''}</span>
+      <span class="hierarchy-tag">${isDefault ? 'Default' : 'Not the default'}</span>
+    </div>
+  `
+}
+
+// Hint on a refused base term that is reportable in the other hierarchy
+function renderHierarchyHint(result) {
+  const checked = result.targetHierarchy
+  if (!checked || !result.baseTerm) return ''
+  const refused = (result.warnings || []).some(w => w.rule === 'BR08' || w.rule === 'BR21')
+  if (!refused) return ''
+  const other = (checked.baseTermReportableIn || []).find(code => code !== checked.code)
+  if (!other || !targetHierarchies[other]) return ''
+  const { label, use } = describeHierarchy(other)
+  return `
+    <div class="hierarchy-hint">
+      <span>${escapeHtml(result.baseTerm.code)} is reportable in the ${escapeHtml(label)}, used for ${escapeHtml(use)}.</span>
+      <button type="button" class="btn-link" data-switch-hierarchy="${other}">Check against the ${escapeHtml(label)}</button>
+    </div>
+  `
+}
 
 // Term type descriptions
 const termTypeDescriptions = {
@@ -114,6 +192,27 @@ function initApp() {
             <button class="tab" data-tab="batch">Batch Validation</button>
             <button class="tab" data-tab="search">Search/Lookup</button>
           </div>
+
+          <fieldset class="hierarchy-picker" id="hierarchy-picker">
+            <legend>Check codes against</legend>
+            <div class="hierarchy-options">
+              <label class="hierarchy-option">
+                <input type="radio" name="target-hierarchy" value="report" checked>
+                <span class="hierarchy-option-text">
+                  <span class="hierarchy-name">Reporting hierarchy <span class="hierarchy-tag">Default</span></span>
+                  <span class="hierarchy-use">Chemical monitoring data</span>
+                </span>
+              </label>
+              <label class="hierarchy-option">
+                <input type="radio" name="target-hierarchy" value="expo">
+                <span class="hierarchy-option-text">
+                  <span class="hierarchy-name">Exposure hierarchy</span>
+                  <span class="hierarchy-use">Food consumption data</span>
+                </span>
+              </label>
+            </div>
+            <p class="hierarchy-note" id="hierarchy-note"></p>
+          </fieldset>
 
           <div class="tab-content active" id="single-tab">
             <div class="input-group">
@@ -229,6 +328,28 @@ function setupEventListeners() {
   document.getElementById('validate-batch').addEventListener('click', validateBatch)
   document.getElementById('download-results').addEventListener('click', downloadResults)
 
+  // Target hierarchy: changing it re-runs the last validation, so the results
+  // on the page always match the selected hierarchy
+  document.querySelectorAll('input[name="target-hierarchy"]').forEach(radio => {
+    radio.addEventListener('change', () => {
+      updateHierarchyNote()
+      if (lastValidation) lastValidation()
+    })
+  })
+  updateHierarchyNote()
+
+  // "Check against the other hierarchy" buttons inside results
+  document.getElementById('results-content').addEventListener('click', (e) => {
+    const button = e.target.closest('[data-switch-hierarchy]')
+    if (!button) return
+    const radio = document.querySelector(
+      `input[name="target-hierarchy"][value="${button.dataset.switchHierarchy}"]`
+    )
+    if (!radio) return
+    radio.checked = true
+    radio.dispatchEvent(new Event('change'))
+  })
+
   // Search/Lookup buttons
   document.getElementById('lookup-btn').addEventListener('click', lookupCode)
   document.getElementById('search-btn').addEventListener('click', searchText)
@@ -263,6 +384,8 @@ function switchTab(tabName) {
   document.querySelectorAll('.tab-content').forEach(c => {
     c.classList.toggle('active', c.id === `${tabName}-tab`)
   })
+  // The target hierarchy applies to validation only, not to search/lookup
+  document.getElementById('hierarchy-picker').hidden = tabName === 'search'
 }
 
 // Validate single code
@@ -273,12 +396,15 @@ async function validateSingle() {
     return
   }
 
-  showLoading()
-  
+  const request = beginRequest()
+
   try {
-    const response = await api.post('/validate', { code })
+    lastValidation = validateSingle
+    const response = await api.post('/validate', { code, targetHierarchy: getTargetHierarchy() })
+    if (!isLatestRequest(request)) return
     displayResults([response.data])
   } catch (error) {
+    if (!isLatestRequest(request)) return
     showError(error.response?.data?.error || error.message)
   }
 }
@@ -293,12 +419,15 @@ async function validateBatch() {
 
   const codes = codesText.split('\n').map(c => c.trim()).filter(c => c)
 
-  showLoading()
+  const request = beginRequest()
 
   try {
-    const response = await api.post('/validate/batch', { codes })
+    lastValidation = validateBatch
+    const response = await api.post('/validate/batch', { codes, targetHierarchy: getTargetHierarchy() })
+    if (!isLatestRequest(request)) return
     displayResults(response.data.results, response.data.statistics)
   } catch (error) {
+    if (!isLatestRequest(request)) return
     showError(error.response?.data?.error || error.message)
   }
 }
@@ -311,12 +440,14 @@ async function lookupCode() {
     return
   }
 
-  showLoading()
+  const request = beginRequest()
 
   try {
     const response = await api.get(`/term/${encodeURIComponent(code)}`)
+    if (!isLatestRequest(request)) return
     displaySearchResults([response.data])
   } catch (error) {
+    if (!isLatestRequest(request)) return
     showError(error.response?.data?.error || error.message)
   }
 }
@@ -329,16 +460,18 @@ async function searchText() {
     return
   }
 
-  showLoading()
+  const request = beginRequest()
 
   try {
     const response = await api.get(`/search?q=${encodeURIComponent(query)}`)
+    if (!isLatestRequest(request)) return
     if (response.data && response.data.length > 0) {
       displaySearchResults(response.data)
     } else {
       showError('No results found')
     }
   } catch (error) {
+    if (!isLatestRequest(request)) return
     showError(error.response?.data?.error || error.message)
   }
 }
@@ -507,7 +640,7 @@ function renderResults() {
     </div>
   ` : ''
 
-  content.innerHTML = summaryHtml + filteredResults.map((result) => `
+  content.innerHTML = renderHierarchyBanner() + summaryHtml + filteredResults.map((result) => `
     <div class="result-item ${(result.severity || 'none').toLowerCase()}">
       <div class="result-header">
         <h3 class="code">${escapeHtml(result.code)}</h3>
@@ -563,6 +696,7 @@ function renderResults() {
       <div class="warnings">
         <h4>Validation Messages</h4>
         ${renderWarningsSection(result)}
+        ${renderHierarchyHint(result)}
       </div>
       
       <div class="result-footer">
@@ -599,7 +733,9 @@ async function downloadResults() {
   }
 
   try {
-    const response = await api.post('/validate/export', { codes, format }, { responseType: 'blob' })
+    // Export with the hierarchy the shown results were checked against
+    const targetHierarchy = currentResults.find(r => r.targetHierarchy)?.targetHierarchy.code
+    const response = await api.post('/validate/export', { codes, format, targetHierarchy }, { responseType: 'blob' })
     const mimeType = format === 'xlsx'
       ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
       : 'text/csv;charset=utf-8;'
