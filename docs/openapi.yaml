@@ -294,6 +294,75 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /term/{code}/branch:
+    get:
+      tags:
+        - Search
+      summary: Walk the hierarchy around a term
+      description: >
+        Where a term sits in one hierarchy: the path from the top level down
+        to its parent, its siblings and its direct children. Works for base
+        terms and for facet descriptors.
+      operationId: getTermBranch
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: FoodEx2 term code
+          schema:
+            type: string
+          example: "A04PX"
+        - name: hierarchy
+          in: query
+          required: false
+          description: Hierarchy code (report, expo, packmat, master, ...) or facet group (F19). Default report.
+          schema:
+            type: string
+            default: report
+        - name: limit
+          in: query
+          required: false
+          description: The most siblings and the most children to return
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+        - name: scopeNotes
+          in: query
+          required: false
+          description: Add the scope note to every entry
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: The branch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermBranch'
+        '400':
+          description: Unknown hierarchy or bad limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: >
+            Term not found, or term not in the hierarchy. In the second case
+            `hierarchies` lists the hierarchies the term is in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /health:
     get:
       tags:
@@ -410,6 +479,72 @@ paths:
 
 components:
   schemas:
+    BranchEntry:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          description: Term type
+        detailLevel:
+          type: string
+        reportable:
+          type: boolean
+          description: Reportable in this hierarchy
+        deprecated:
+          type: boolean
+        childCount:
+          type: integer
+          description: Direct children in this hierarchy
+        scopeNote:
+          type: string
+          description: Only with scopeNotes=true
+
+    BranchList:
+      type: object
+      properties:
+        total:
+          type: integer
+        returned:
+          type: integer
+        truncated:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchEntry'
+
+    TermBranch:
+      type: object
+      properties:
+        term:
+          $ref: '#/components/schemas/BranchEntry'
+        hierarchy:
+          type: object
+          properties:
+            code:
+              type: string
+            label:
+              type: string
+            facetGroup:
+              type: string
+              nullable: true
+            requested:
+              type: boolean
+              description: False when the default hierarchy was used
+        path:
+          type: array
+          description: Ancestors from the top level down to the parent
+          items:
+            $ref: '#/components/schemas/BranchEntry'
+        siblings:
+          $ref: '#/components/schemas/BranchList'
+        children:
+          $ref: '#/components/schemas/BranchList'
+
     ValidationResult:
       type: object
       properties:

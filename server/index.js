@@ -267,6 +267,30 @@ app.get('/api/search', async (req, res) => {
     }
 });
 
+// Where a term sits in one hierarchy: path from the root, siblings, children
+app.get('/api/term/:code/branch', async (req, res) => {
+    try {
+        const branch = await req.app.locals.foodex2Service.getTermBranch(req.params.code, {
+            hierarchy: req.query.hierarchy,
+            limit: req.query.limit,
+            scopeNotes: req.query.scopeNotes
+        });
+        res.json(branch);
+    } catch (error) {
+        if (error.statusCode === 400 || error.statusCode === 404) {
+            return res.status(error.statusCode).json({
+                error: error.message,
+                ...(error.hierarchies ? { hierarchies: error.hierarchies } : {})
+            });
+        }
+        console.error('Term branch error:', error);
+        res.status(500).json({
+            error: 'Failed to get term branch',
+            message: error.message
+        });
+    }
+});
+
 app.get('/api/term/:code', async (req, res) => {
     try {
         const { code } = req.params;
