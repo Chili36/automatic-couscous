@@ -53,11 +53,12 @@ BR19 fires when a process that creates a derivative is put on a raw commodity, f
 
 BR19 and `BR19+` are now `LOW`: the code validates, and the warning asks the coder to check whether a derivative base term should be used instead. The code is still refused if another blocking rule fires.
 
-Why it changed:
+Why it changed: EFSA's own documents disagree on this rule.
 
-1. **EFSA's FoodEx2 guidance describes a check, not a prohibition.** "Should any of the processes listed in Table 26 have been applied to a raw commodity base term, the code should be checked because there is a high probability that a derivative/ingredient base term exists and this should have been used instead." (FoodEx2 revision 2, EFSA Supporting Publication 2015:EN-804, section 5.14.4)
-2. **The guidance allows processes on raw commodities when no derivative group exists** (section 5.1.5). BR19 does not check that a derivative exists. It fires from a fixed table of food group × process, last updated by EFSA in 2020. So it also refused foods with no derivative of their own, such as `A00VA#F28.A07KG` (algae + drying).
-3. **EFSA's own reporting guidance prints a code that BR19 refuses.** The chemical monitoring reporting guidance gives `A0D9D#F28.A07KG` (dry camomile flowers) as an example. A data provider following that guidance was blocked.
+- **EFSA's FoodEx2 guidance supports the block.** "An RPC derivative/ingredient base term should be chosen in all cases where a product is obtained from a raw commodity using one of the processes that creates a new derivative/ingredient nature" (FoodEx2 revision 2, EFSA Supporting Publication 2015:EN-804, section 5.4.2). Section 5.14.4 calls building from a raw commodity plus such a process "one of the most common mistakes". ICT's `ERROR` follows this.
+- **EFSA's chemical monitoring reporting guidance prints a code that BR19 refuses.** Its sampMatCode examples (2025 and 2026 data collections) include `A0D9D#F28.A07KG` (dry camomile flowers). A data provider following that guidance was refused.
+
+As long as EFSA's reporting guidance gives that example, the validator warns instead of refusing. When the example is corrected, BR19 should go back to `ERROR`.
 
 What a soft warning means for you: treat it as a prompt to look for the derivative term, not as a verdict that the code is fine. In most cases the derivative exists and is the better code.
 
