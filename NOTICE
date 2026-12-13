@@ -1,0 +1,19 @@
+FoodEx2 Validator
+Copyright (c) 2025-2026 David Foster
+
+Licensed under the European Union Public Licence v. 1.2 (EUPL-1.2); see LICENSE.
+You must keep this notice and the copyright notices in redistributed copies and
+in derivative works.
+
+Third-party material
+--------------------
+- data/BR_Data.csv comes unchanged from EFSA's catalogue browser
+  (https://github.com/openefsa/catalogue-browser), (c) European Union / EFSA,
+  licensed under EUPL-1.2. The business rules (BR01-BR31) follow EFSA's
+  Interpreting and Checking Tool (https://github.com/openefsa/interpreting-and-checking-tool),
+  also licensed under EUPL-1.2.
+- data/mtx.db is built from EFSA's FoodEx2 MTX catalogue, (c) European Food
+  Safety Authority. EFSA's terms continue to apply; reproduction is authorised
+  provided the source is acknowledged.
+
+This project is not affiliated with or endorsed by EFSA.

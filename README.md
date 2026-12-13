@@ -445,7 +445,8 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## License
 
-EUPL 1.2
+Copyright (c) 2025-2026 David Foster. Licensed under the [EUPL-1.2](LICENSE).
+See [NOTICE](NOTICE) for the EFSA material this project includes and its terms.
 
 ## Acknowledgments
 
