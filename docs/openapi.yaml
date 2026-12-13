@@ -22,8 +22,8 @@ info:
     name: FoodEx2 Validator Team
     url: https://github.com/Chili36/automatic-couscous
   license:
-    name: MIT
-    url: https://opensource.org/licenses/MIT
+    name: EUPL-1.2
+    url: https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12
 
 servers:
   - url: http://localhost:5001/api

@@ -1,5 +1,6 @@
 {
   "name": "foodex2-validator-client",
+  "license": "EUPL-1.2",
   "private": true,
   "version": "1.0.0",
   "type": "module",
