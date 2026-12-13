@@ -53,7 +53,9 @@ ICT's BR19 ("forbidden processes on raw commodities") reads from `data/BR_Data.c
 
 The validator now ships an additive companion file `data/BR_Data.extension.csv` for these gaps. Extension rows use the same format as the EFSA file plus two transparency columns (`RATIONALE` and `ADDED`) so every addition documents why it's there with a parallel to an existing EFSA row. Firings from extension rows use the rule label **`BR19+`** so it's transparent in API responses, exports, and the UI which warnings came from the official ICT data and which from the local extension. EFSA rows always win over extension rows on the same `(root group, process)` pair.
 
-Set `STRICT_ICT_PARITY=1` in the environment to disable the extension entirely and behave exactly like stock ICT — useful when you need to confirm behaviour against the official tool.
+BR19 and `BR19+` are soft warnings: the code validates, and the warning asks the coder to check whether a derivative base term should be used instead. ICT refuses such codes with an `ERROR`; EFSA's FoodEx2 guidance asks only for a check (see `BUSINESS-RULES.md` § Known Divergences from ICT).
+
+Set `STRICT_ICT_PARITY=1` in the environment to disable the extension entirely, give BR19 ICT's `ERROR` severity, and behave exactly like stock ICT — useful when you need to confirm behaviour against the official tool.
 
 Contributions back to `openefsa/catalogue-browser` are welcomed: local extension is a workaround, upstream is the long-term home for these rules. See `BUSINESS-RULES.md` § BR19 Extension Layer for the full description, the schema, and how to add new rows.
 

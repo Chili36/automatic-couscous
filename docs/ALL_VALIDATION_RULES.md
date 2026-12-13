@@ -188,8 +188,8 @@ These rules implement complex business logic validation for FoodEx2 codes.
 ### BR19: Forbidden Processes
 - **Description**: Processes that create new derivatives cannot be applied to raw commodities
 - **Check**: Uses forbidden processes data file (BR_Data.csv) to check process restrictions
-- **Warning**: "BR19> Processes that create a new derivative nature cannot be applied to raw commodity base terms. Start from the exsisting derivative base term instead."
-- **Severity**: HIGH
+- **Warning**: "BR19> Process F28.A07LG (Flaking) creates a derivative from raw commodity A000L (Cereal grains (and cereal-like grains)). Check the code: a derivative base term probably exists and should be used instead."
+- **Severity**: LOW (soft warning, the code validates). ICT gives ERROR; `STRICT_ICT_PARITY=1` restores that. See `BUSINESS-RULES.md`, Known Divergences from ICT.
 
 ### BR20: Deprecated Terms
 - **Description**: Deprecated terms cannot be used

@@ -30,7 +30,7 @@ async function testValidation() {
             {
                 name: 'Raw commodity with forbidden process',
                 code: 'A000L#F28.A07LG',
-                expectedValid: false,
+                expectedValid: true,
                 expectedRule: 'BR19'
             },
             {

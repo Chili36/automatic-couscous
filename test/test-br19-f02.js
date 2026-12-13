@@ -19,6 +19,8 @@ const testCases = [
             const br19 = result.warnings.find(w => w.rule === 'BR19');
             assert(br19, 'BR19 expected');
             assert.equal(br19.source, 'efsa');
+            assert.equal(br19.severity, 'LOW');
+            assert.equal(result.valid, true);
         }
     },
     {
@@ -32,8 +34,8 @@ const testCases = [
             assert.deepEqual(hit.equivalentProcesses, ['A07LG']);
             assert.equal(hit.suggestedBaseTerm, 'A04QY');
             assert.deepEqual(hit.suggestedBaseTerms, ['A04QY']);
-            assert.equal(hit.severity, 'ERROR');
-            assert.equal(result.valid, false);
+            assert.equal(hit.severity, 'LOW');
+            assert.equal(result.valid, true);
         }
     },
     {

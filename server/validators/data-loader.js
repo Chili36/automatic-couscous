@@ -91,11 +91,35 @@ class DataLoader {
                 };
             });
 
-            return messages;
+            return this.applyLocalSeverities(messages);
         } catch (error) {
             console.error('Error loading warningMessages.txt:', error);
-            return this.getDefaultWarningMessages();
+            return this.applyLocalSeverities(this.getDefaultWarningMessages());
         }
+    }
+
+    /**
+     * Severities where this validator deliberately differs from ICT.
+     *
+     * BR19 is ERROR in ICT's warningMessages.txt. EFSA's FoodEx2 guidance
+     * (revision 2, section 5.14.4) asks only that such a code "should be
+     * checked", and allows processes on raw commodities where no derivative
+     * group exists (section 5.1.5). BR19 is therefore a LOW (soft) warning
+     * here (issue #40). The file is left as EFSA ships it; `ictSeverity`
+     * keeps its value. STRICT_ICT_PARITY=1 keeps ICT's severity.
+     */
+    applyLocalSeverities(messages) {
+        const strict = process.env.STRICT_ICT_PARITY === '1';
+        for (const [ruleId, severity] of Object.entries(DataLoader.LOCAL_SEVERITIES)) {
+            const message = messages[ruleId];
+            if (!message) continue;
+            message.ictSeverity = message.ictSeverity || message.severity;
+            if (strict) continue;
+            message.severity = severity;
+            message.semaphoreSeverity = severity;
+            message.textSeverity = severity;
+        }
+        return messages;
     }
 
     /**
@@ -308,5 +332,8 @@ class DataLoader {
         }
     }
 }
+
+// Rule severities that differ from ICT on purpose; see applyLocalSeverities
+DataLoader.LOCAL_SEVERITIES = { BR19: 'LOW' };
 
 module.exports = DataLoader;
