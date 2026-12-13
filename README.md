@@ -49,7 +49,7 @@ See `BUSINESS-RULES.md` § BR13 for the full list and rationale.
 
 ### BR19 is a soft warning, not a block
 
-BR19 fires when a process that creates a derivative is put on a raw commodity, for example `A000L#F28.A07LG` (cereal grains + flaking), where the derivative `A04QY` Cereal flakes exists. ICT gives BR19 severity `ERROR`, and until December 2026 this validator did the same and refused the code.
+BR19 fires when a process that creates a derivative is put on a raw commodity, for example `A000L#F28.A07LG` (cereal grains + flaking), where the derivative `A04QY` Cereal flakes and similar exists. ICT gives BR19 severity `ERROR`, and until December 2026 this validator did the same and refused the code.
 
 BR19 and `BR19+` are now `LOW`: the code validates, and the warning asks the coder to check whether a derivative base term should be used instead. The code is still refused if another blocking rule fires.
 
