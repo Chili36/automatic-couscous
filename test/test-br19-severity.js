@@ -1,11 +1,11 @@
 // BR19 is a soft warning (issue #40)
 //
-// ICT gives BR19 (forbidden processes on raw commodities) severity ERROR.
-// EFSA's FoodEx2 guidance asks only that such a code "should be checked"
-// (revision 2, section 5.14.4), and EFSA's chemical monitoring reporting
-// guidance prints A0D9D#F28.A07KG as an example. So by default BR19 and BR19+
-// are LOW: the code validates and the coder is told to check for a derivative
-// base term. STRICT_ICT_PARITY=1 keeps ICT's ERROR.
+// ICT gives BR19 (forbidden processes on raw commodities) severity ERROR,
+// and EFSA's FoodEx2 guidance supports that. But EFSA's chemical monitoring
+// reporting guidance prints A0D9D#F28.A07KG as an example, which BR19
+// refuses. So by default BR19 and BR19+ are LOW: the code validates and the
+// coder is told to check for a derivative base term. STRICT_ICT_PARITY=1
+// keeps ICT's ERROR.
 const FoodEx2Service = require('../server/foodex2-service');
 
 let failed = 0;

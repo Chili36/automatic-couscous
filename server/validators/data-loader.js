@@ -101,12 +101,14 @@ class DataLoader {
     /**
      * Severities where this validator deliberately differs from ICT.
      *
-     * BR19 is ERROR in ICT's warningMessages.txt. EFSA's FoodEx2 guidance
-     * (revision 2, section 5.14.4) asks only that such a code "should be
-     * checked", and allows processes on raw commodities where no derivative
-     * group exists (section 5.1.5). BR19 is therefore a LOW (soft) warning
-     * here (issue #40). The file is left as EFSA ships it; `ictSeverity`
-     * keeps its value. STRICT_ICT_PARITY=1 keeps ICT's severity.
+     * BR19 is ERROR in ICT's warningMessages.txt, and EFSA's FoodEx2
+     * guidance supports that. But EFSA's chemical monitoring reporting
+     * guidance prints A0D9D#F28.A07KG as a sampMatCode example, which BR19
+     * refuses. While that example stands, BR19 is a LOW (soft) warning here
+     * (issue #40); it should return to ERROR when the example is corrected.
+     * See BUSINESS-RULES.md, Known Divergences from ICT. The file is left as
+     * EFSA ships it; `ictSeverity` keeps its value. STRICT_ICT_PARITY=1
+     * keeps ICT's severity.
      */
     applyLocalSeverities(messages) {
         const strict = process.env.STRICT_ICT_PARITY === '1';

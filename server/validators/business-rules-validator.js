@@ -381,8 +381,9 @@ class BusinessRulesValidator {
     /**
      * Severity of a BR19 / BR19+ warning, read at check time.
      *
-     * LOW by default: EFSA's guidance asks for such a code to be checked, not
-     * refused (issue #40). STRICT_ICT_PARITY=1 gives ICT's own severity.
+     * LOW by default, because EFSA's reporting guidance prints a code that
+     * BR19 refuses (issue #40; see BUSINESS-RULES.md, Known Divergences from
+     * ICT). STRICT_ICT_PARITY=1 gives ICT's own severity.
      */
     br19Severity() {
         const message = this.warningMessages.BR19 || {};
