@@ -193,6 +193,32 @@ GET /api/facets/F28/descriptors
 GET /api/term/A01DJ
 ```
 
+Each entry in `hierarchies` gives the term's parent in that hierarchy as `parent_code` and `parent_name` (`parent_name` is `null` at the top level, where `parent_code` is `root`).
+
+### Walk the Hierarchy
+```bash
+GET /api/term/A04PX/branch
+GET /api/term/A04PX/branch?hierarchy=expo
+GET /api/term/A07SE/branch?hierarchy=F21&scopeNotes=true
+```
+
+Returns where a term sits in one hierarchy:
+
+- `term`: the term itself
+- `path`: its ancestors, from the top level down to its parent (empty for a top-level term)
+- `siblings`: the other children of its parent
+- `children`: its direct children
+
+Every entry has `code`, `name`, `type`, `detailLevel`, `reportable` (in that hierarchy), `deprecated` and `childCount`, so a caller can tell a leaf from a group without another call.
+
+| Parameter | Meaning |
+|---|---|
+| `hierarchy` | A hierarchy code (`report`, `expo`, `feed`, `packmat`, `master`, ...) or a facet group (`F19`). Default: `report`. |
+| `limit` | The most siblings and the most children to return. Default 100, at most 500. `total` and `truncated` say when a list was cut. |
+| `scopeNotes` | `true` adds `scopeNote` to every entry. |
+
+Errors: an unknown hierarchy or a bad `limit` gives 400. An unknown term gives 404. A term that is not in the hierarchy also gives 404, and the response lists the hierarchies it is in under `hierarchies`. A facet descriptor is not in `report`, so name its hierarchy or facet group.
+
 ### Get Database Information
 ```bash
 GET /api/database/info
