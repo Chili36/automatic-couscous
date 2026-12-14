@@ -47,13 +47,30 @@ The current implementation uses the exact 7-code list extracted from ICT's `busi
 
 See `BUSINESS-RULES.md` § BR13 for the full list and rationale.
 
+### BR19 is a soft warning, not a block
+
+BR19 fires when a process that creates a derivative is put on a raw commodity, for example `A000L#F28.A07LG` (cereal grains + flaking), where the derivative `A04QY` Cereal flakes and similar exists. ICT gives BR19 severity `ERROR`, and until December 2026 this validator did the same and refused the code.
+
+BR19 and `BR19+` are now `LOW`: the code validates, and the warning asks the coder to check whether a derivative base term should be used instead. The code is still refused if another blocking rule fires.
+
+Why it changed: EFSA's own documents disagree on this rule.
+
+- **EFSA's FoodEx2 guidance supports the block.** "An RPC derivative/ingredient base term should be chosen in all cases where a product is obtained from a raw commodity using one of the processes that creates a new derivative/ingredient nature" (FoodEx2 revision 2, EFSA Supporting Publication 2015:EN-804, section 5.4.2). Section 5.14.4 calls building from a raw commodity plus such a process "one of the most common mistakes". ICT's `ERROR` follows this.
+- **EFSA's chemical monitoring reporting guidance prints a code that BR19 refuses.** Its sampMatCode examples (2025 and 2026 data collections) include `A0D9D#F28.A07KG` (dry camomile flowers). A data provider following that guidance was refused.
+
+As long as EFSA's reporting guidance gives that example, the validator warns instead of refusing. When the example is corrected, BR19 should go back to `ERROR`.
+
+What a soft warning means for you: treat it as a prompt to look for the derivative term, not as a verdict that the code is fine. In most cases the derivative exists and is the better code.
+
+EFSA's `data/warningMessages.txt` is left unchanged; the override is in `server/validators/data-loader.js`. Set `STRICT_ICT_PARITY=1` to get ICT's `ERROR` back. Full reasoning: `BUSINESS-RULES.md` § Known Divergences from ICT, and issue #40.
+
 ### BR19 extension layer for groups EFSA hasn't yet updated
 
 ICT's BR19 ("forbidden processes on raw commodities") reads from `data/BR_Data.csv` — a data file in `openefsa/catalogue-browser` that was last updated on 2020-05-20 and covers 30 root groups. MTX has gone through several releases since (we're on 17.2), and many root groups added in that time aren't yet represented. A concrete case: drying turmeric (`A01AC#F28.A07KG`) produces a derivative, but A0CGZ (Turmeric roots and similar) has no row in BR_Data.csv, so stock ICT cannot flag it.
 
 The validator now ships an additive companion file `data/BR_Data.extension.csv` for these gaps. Extension rows use the same format as the EFSA file plus two transparency columns (`RATIONALE` and `ADDED`) so every addition documents why it's there with a parallel to an existing EFSA row. Firings from extension rows use the rule label **`BR19+`** so it's transparent in API responses, exports, and the UI which warnings came from the official ICT data and which from the local extension. EFSA rows always win over extension rows on the same `(root group, process)` pair.
 
-Set `STRICT_ICT_PARITY=1` in the environment to disable the extension entirely and behave exactly like stock ICT — useful when you need to confirm behaviour against the official tool.
+Set `STRICT_ICT_PARITY=1` in the environment to disable the extension entirely, give BR19 ICT's `ERROR` severity, and behave exactly like stock ICT — useful when you need to confirm behaviour against the official tool.
 
 Contributions back to `openefsa/catalogue-browser` are welcomed: local extension is a workaround, upstream is the long-term home for these rules. See `BUSINESS-RULES.md` § BR19 Extension Layer for the full description, the schema, and how to add new rows.
 
@@ -238,7 +255,6 @@ The validator implements all 31 business rules from the ICT, plus context-specif
 
 ### ERROR Rules (Code Invalid)
 - **BR17**: Facets as base terms forbidden
-- **BR19**: Forbidden processes on raw commodities
 - **BR20**: Deprecated terms cannot be used
 - **BR21**: Dismissed terms cannot be used
 - **BR25**: Single cardinality violation (multiple facets in single-cardinality groups)
@@ -264,6 +280,7 @@ The validator implements all 31 business rules from the ICT, plus context-specif
 - **BR11**: Generic process terms warning
 - **BR12**: Ingredient facet usage
 - **BR15**: DCF specific rule
+- **BR19**: Process on a raw commodity that creates a derivative (`ERROR` in ICT; see [BR19 is a soft warning](#br19-is-a-soft-warning-not-a-block))
 - **BR23**: Hierarchy term as base term
 
 ### NONE Severity (Informational)

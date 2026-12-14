@@ -21,9 +21,9 @@ For validation purposes we group severities into four categories:
 
 | Severity | Validation Impact | Business Rules |
 | --- | --- | --- |
-| `ERROR` | Blocking – validation fails | BR17, BR19, BR20, BR21, BR25, BR29, BR30, BR31 |
+| `ERROR` | Blocking – validation fails | BR17, BR20, BR21, BR25, BR29, BR30, BR31 |
 | `HIGH` | Blocking – validation fails | BR01, BR03, BR04, BR05, BR06, BR07, BR08, BR13, BR14, BR16, BR24, BR26, BR27, BR28 |
-| `LOW` | Soft warning – validation passes | BR10, BR11, BR12, BR15, BR23 |
+| `LOW` | Soft warning – validation passes | BR10, BR11, BR12, BR15, BR19 (`ERROR` in ICT, see Known Divergences), BR23 |
 | `NONE` | Informational – validation passes | BR22 |
 
 > **Note**: BR02, BR09, and BR18 are placeholders that are currently not implemented and therefore have no severity classification.
@@ -73,6 +73,7 @@ This mapping was extracted from `business_rules/TermRules.class` bytecode and `d
 This validator aims to be faithful to ICT, but a few rules deserve specific notes:
 
 - **BR13 — list embedded in Java, not in `warningMessages.txt`.** ICT's `isForbiddenPhysicalState` references a 7-code allowlist (Powder, coarse paste/minced, Paste, Puree-type, Fine powder, Coarse powder, Fine paste). The one-line spec in `warningMessages.txt:13` ("if a physical state facet is added to a food rpc term") oversimplifies; our implementation uses the exact 7 codes from the Java source. See BR13 detailed section below.
+- **BR19 — soft warning here, `ERROR` in ICT.** ICT's `warningMessages.txt` gives BR19 severity `ERROR`, which refuses the code. This validator reports BR19 and `BR19+` as `LOW`: the code validates, and the warning asks the coder to check whether a derivative base term should be used instead. Reason (issue #40): EFSA's documents disagree. The FoodEx2 guidance supports the block: a derivative base term "should be chosen in all cases" where a derivative-creating process is applied (FoodEx2 revision 2, EFSA Supporting Publication 2015:EN-804, section 5.4.2), and section 5.14.4 calls raw commodity + such a process "one of the most common mistakes". But EFSA's chemical monitoring reporting guidance (2025 and 2026 data collections) prints `A0D9D#F28.A07KG` (dry camomile flowers) as a sampMatCode example, and BR19 refuses it. As long as that example stands, BR19 is a warning here; when it is corrected, BR19 should return to `ERROR`. `data/warningMessages.txt` is left as EFSA ships it; the severity is overridden in `server/validators/data-loader.js` (`LOCAL_SEVERITIES`). With `STRICT_ICT_PARITY=1` BR19 is `ERROR` again and the code is refused, as in ICT.
 - **BR19 — data file frozen.** EFSA's `BR_Data.csv` was last updated on 2020-05-20. It covers 30 root groups; many MTX root groups added since then have no forbidden-process rows, so BR19 cannot fire for them even when domain semantics suggest it should (e.g. Turmeric+Drying). The validator faithfully reproduces ICT behaviour and additionally ships an opt-out additive extension layer — see BR19 Extension Layer below.
 - **BR26 — inactive, matching the observed ICT call path.** Normal validation does not invoke BR26. The retained method is historical/reference logic, not a coding gate. Its direct method tests cover root-scoped ordinals and the explicit-F28 precondition without enabling the rule. BR27 remains active and requires distinct decimal values within the same integer family, with an explicit process in that family.
 
@@ -104,7 +105,7 @@ To bridge this without modifying EFSA's data file, this repository ships an addi
 
 ### Strict ICT parity
 
-Set the environment variable `STRICT_ICT_PARITY=1` to disable the extension entirely. The validator then behaves exactly as if only the EFSA file existed — useful when you need to confirm a code's behaviour against stock ICT, or when comparing notes with someone who runs the official tool.
+Set the environment variable `STRICT_ICT_PARITY=1` to disable the extension entirely and to give BR19 ICT's `ERROR` severity (by default BR19 is a `LOW` soft warning, see Known Divergences). The validator then behaves exactly as if only the EFSA file existed — useful when you need to confirm a code's behaviour against stock ICT, or when comparing notes with someone who runs the official tool.
 
 ### Adding a row
 

@@ -179,7 +179,7 @@ const BUSINESS_RULE_METADATA = [
     { id: 'BR15', name: 'DCF Exclusive Rule', description: 'Applies only to DCF context validations' },
     { id: 'BR16', name: 'Process Detail Level', description: 'Process must be detailed enough' },
     { id: 'BR17', name: 'No Facet Base Terms', description: 'Facets cannot be base terms' },
-    { id: 'BR19', name: 'Forbidden Processes', description: 'Some processes forbidden on raw' },
+    { id: 'BR19', name: 'Forbidden Processes', description: 'Process on a raw commodity that creates a derivative: check whether a derivative base term should be used (soft warning; ERROR in ICT)' },
     { id: 'BR20', name: 'Deprecated Terms', description: 'Cannot use deprecated terms' },
     { id: 'BR21', name: 'Dismissed Terms', description: 'Cannot use terms dismissed in the target hierarchy (default: reporting hierarchy)' },
     { id: 'BR22', name: 'Base Term Success', description: 'Informational success confirmation' },

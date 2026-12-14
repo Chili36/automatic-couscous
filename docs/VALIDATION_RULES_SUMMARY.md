@@ -43,7 +43,7 @@ The FoodEx2 validation system implements 31 business rules plus additional VBA-s
 | BR15 | DCF only rule | LOW | Context |
 | BR16 | Process detail level check | HIGH | All |
 | BR17 | No facets as base terms | HIGH | All |
-| BR19 | Forbidden processes on raw | HIGH | Raw (r) |
+| BR19 | Forbidden processes on raw | LOW (ERROR in ICT) | Raw (r) |
 | BR20 | No deprecated terms | HIGH | All |
 | BR21 | No dismissed terms | HIGH | All |
 | BR22 | Success message | NONE | All |

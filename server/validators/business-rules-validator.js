@@ -379,6 +379,21 @@ class BusinessRulesValidator {
     }
 
     /**
+     * Severity of a BR19 / BR19+ warning, read at check time.
+     *
+     * LOW by default, because EFSA's reporting guidance prints a code that
+     * BR19 refuses (issue #40; see BUSINESS-RULES.md, Known Divergences from
+     * ICT). STRICT_ICT_PARITY=1 gives ICT's own severity.
+     */
+    br19Severity() {
+        const message = this.warningMessages.BR19 || {};
+        if (process.env.STRICT_ICT_PARITY === '1') {
+            return message.ictSeverity || message.severity || 'ERROR';
+        }
+        return 'LOW';
+    }
+
+    /**
      * BR19: Forbidden processes on raw commodities
      */
     async checkBR19(baseTerm, explicitFacets, warnings) {
@@ -409,7 +424,11 @@ class BusinessRulesValidator {
 
                 const specificWarning = this.createWarning('BR19', processCode);
                 specificWarning.rule = ruleLabel;
-                specificWarning.message = `${ruleLabel}> Process ${facet} (${processName}) creates a derivative from raw commodity ${baseTerm.code} (${baseTermName}) and is forbidden. Start from the existing derivative base term instead.${sourceTag}`;
+                specificWarning.severity = this.br19Severity();
+                const advice = specificWarning.severity === 'LOW'
+                    ? '. Check the code: a derivative base term probably exists and should be used instead.'
+                    : ' and is forbidden. Start from the existing derivative base term instead.';
+                specificWarning.message = `${ruleLabel}> Process ${facet} (${processName}) creates a derivative from raw commodity ${baseTerm.code} (${baseTermName})${advice}${sourceTag}`;
                 specificWarning.facet = facet;
                 specificWarning.source = matchedRule.source || 'efsa';
                 if (isExtension) {
@@ -478,20 +497,21 @@ class BusinessRulesValidator {
 
             const warning = this.createWarning('BR19', partCode);
             warning.rule = 'BR19+';
+            warning.severity = this.br19Severity();
             const processText = processes.map(([code, name]) => `F28.${code} (${name})`).join(', ');
             const typeLabel = { d: 'derivative', s: 'composite', c: 'composite', g: 'generic' };
             const candidateText = candidates
                 .map(e => `${e.derivativeCode} (${e.derivativeName})`).join(', ');
             let suggestion;
             if (candidates.length === 0) {
-                suggestion = 'Start from the existing derivative base term instead.';
+                suggestion = 'Check the code: a derivative base term probably exists and should be used instead.';
             } else if (candidates.length === 1) {
                 const label = typeLabel[candidates[0].termType];
-                suggestion = `Start from the ${label ? label + ' ' : ''}base term ${candidateText} instead.`;
+                suggestion = `Check whether the ${label ? label + ' ' : ''}base term ${candidateText} should be used instead.`;
             } else {
-                suggestion = `Start from a more specific base term instead, e.g. ${candidateText}.`;
+                suggestion = `Check whether a more specific base term should be used instead, e.g. ${candidateText}.`;
             }
-            warning.message = `BR19+> Part-nature ${facet} (${partName}) expresses forbidden ${processes.length === 1 ? 'process' : 'processes'} ${processText}, which ${processes.length === 1 ? 'creates' : 'create'} a derivative from raw commodity ${baseTerm.code} (${baseTermName}). ${suggestion} [derived from catalogue: every term implying ${facet} also implies ${processes.map(([code]) => `F28.${code}`).join(', ')}]`;
+            warning.message = `BR19+> Part-nature ${facet} (${partName}) expresses ${processes.length === 1 ? 'process' : 'processes'} ${processText}, which ${processes.length === 1 ? 'creates' : 'create'} a derivative from raw commodity ${baseTerm.code} (${baseTermName}). ${suggestion} [derived from catalogue: every term implying ${facet} also implies ${processes.map(([code]) => `F28.${code}`).join(', ')}]`;
             warning.facet = facet;
             warning.source = 'derived';
             warning.equivalentProcesses = processes.map(([code]) => code);
