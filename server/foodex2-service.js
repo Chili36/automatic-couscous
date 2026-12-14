@@ -161,9 +161,10 @@ class FoodEx2Service {
 
         // Get hierarchy memberships
         const hierarchies = await this.db.all(`
-            SELECT hierarchy_code, parent_code
-            FROM term_hierarchies
-            WHERE term_code = ?
+            SELECT th.hierarchy_code, th.parent_code, p.extended_name AS parent_name
+            FROM term_hierarchies th
+            LEFT JOIN terms p ON p.term_code = th.parent_code
+            WHERE th.term_code = ?
         `, [code]);
 
         // Parse implicit facets
@@ -181,6 +182,150 @@ class FoodEx2Service {
             hierarchies,
             implicitFacets,
             facetGroups
+        };
+    }
+
+    /**
+     * Resolve a hierarchy given as a hierarchy code (report, packmat) or as a
+     * facet group code (F19). Returns null when it is not in the catalogue.
+     */
+    async resolveHierarchy(codeOrFacet) {
+        const hierarchy = await this.db.get(`
+            SELECT h.code AS code, h.label AS label, h.applicability AS applicability,
+                   a.code AS facetGroup
+            FROM hierarchies h
+            LEFT JOIN attributes a ON a.catalogue_code = 'MTX.' || h.code
+            WHERE h.code = ? COLLATE NOCASE OR a.code = ? COLLATE NOCASE
+            ORDER BY h.code = ? DESC
+            LIMIT 1
+        `, [codeOrFacet, codeOrFacet, codeOrFacet]);
+
+        if (hierarchy) return hierarchy;
+
+        // The master hierarchy holds every term but has no row of its own
+        if (String(codeOrFacet).toLowerCase() === 'master') {
+            return { code: 'master', label: 'Master hierarchy', applicability: 'both', facetGroup: null };
+        }
+        return null;
+    }
+
+    /**
+     * The position of a term in one hierarchy: the path from the root down to
+     * its parent, its siblings and its direct children (issue #37).
+     *
+     * @param {string} code - term code
+     * @param {object} [options]
+     * @param {string} [options.hierarchy] - hierarchy code or facet group code; default `report`
+     * @param {number} [options.limit] - cap on siblings and on children (default 100, max 500)
+     * @param {boolean} [options.scopeNotes] - include scope notes
+     * @returns {Promise<object>} the branch; throws an Error with statusCode 400 or 404
+     */
+    async getTermBranch(code, options = {}) {
+        const fail = (statusCode, message, extra = {}) =>
+            Object.assign(new Error(message), { statusCode, ...extra });
+
+        const requested = options.hierarchy !== undefined && options.hierarchy !== null
+            && String(options.hierarchy).trim() !== '';
+        const hierarchy = await this.resolveHierarchy(requested ? String(options.hierarchy).trim() : 'report');
+        if (!hierarchy) {
+            throw fail(400, `Unknown hierarchy: ${options.hierarchy}`);
+        }
+
+        let limit = 100;
+        if (options.limit !== undefined && options.limit !== null && options.limit !== '') {
+            limit = Number(options.limit);
+            if (!Number.isInteger(limit) || limit < 1) {
+                throw fail(400, 'limit must be a whole number from 1 to 500');
+            }
+            limit = Math.min(limit, 500);
+        }
+        const scopeNotes = options.scopeNotes === true || options.scopeNotes === 'true'
+            || options.scopeNotes === '1';
+
+        const termCode = String(code).trim().toUpperCase();
+        const exists = await this.db.get(`SELECT 1 FROM terms WHERE term_code = ?`, [termCode]);
+        if (!exists) {
+            throw fail(404, `Term not found: ${termCode}`);
+        }
+
+        // One entry of the branch, as seen in this hierarchy
+        const columns = `
+            th.term_code AS code, t.extended_name AS name, t.term_type AS type,
+            t.detail_level AS detailLevel, th.reportable AS reportable,
+            t.deprecated AS deprecated, th.parent_code AS parentCode,
+            (SELECT COUNT(*) FROM term_hierarchies c
+              WHERE c.parent_code = th.term_code AND c.hierarchy_code = th.hierarchy_code) AS childCount
+            ${scopeNotes ? ', t.scope_note AS scopeNote' : ''}`;
+        const from = `FROM term_hierarchies th JOIN terms t ON t.term_code = th.term_code`;
+        const entry = row => {
+            const { parentCode, ...rest } = row;
+            return { ...rest, reportable: row.reportable === 1, deprecated: row.deprecated === 1 };
+        };
+
+        const self = await this.db.get(
+            `SELECT ${columns} ${from} WHERE th.term_code = ? AND th.hierarchy_code = ?`,
+            [termCode, hierarchy.code]
+        );
+        if (!self) {
+            const memberOf = await this.db.all(`
+                SELECT th.hierarchy_code AS code, h.label AS label, a.code AS facetGroup
+                FROM term_hierarchies th
+                JOIN hierarchies h ON h.code = th.hierarchy_code
+                LEFT JOIN attributes a ON a.catalogue_code = 'MTX.' || h.code
+                WHERE th.term_code = ?
+                ORDER BY h.hierarchy_order, h.code
+            `, [termCode]);
+            throw fail(
+                404,
+                `Term ${termCode} is not in the ${hierarchy.code} hierarchy`
+                    + (requested ? '' : ' (the default)')
+                    + (memberOf.length ? `. It is in: ${memberOf.map(h => h.code).join(', ')}` : ''),
+                { hierarchies: memberOf }
+            );
+        }
+
+        // Ancestors, nearest first, then turned so the path runs from the root down
+        const ancestors = await this.db.all(`
+            WITH RECURSIVE up(code, depth) AS (
+                SELECT parent_code, 1 FROM term_hierarchies
+                 WHERE term_code = ? AND hierarchy_code = ?
+                UNION ALL
+                SELECT th.parent_code, up.depth + 1
+                  FROM term_hierarchies th JOIN up ON th.term_code = up.code
+                 WHERE th.hierarchy_code = ? AND up.depth < 50
+            )
+            SELECT ${columns}, up.depth AS depth
+            ${from} JOIN up ON up.code = th.term_code
+            WHERE th.hierarchy_code = ?
+            ORDER BY up.depth DESC
+        `, [termCode, hierarchy.code, hierarchy.code, hierarchy.code]);
+
+        const list = async (where, params) => {
+            const { total } = await this.db.get(
+                `SELECT COUNT(*) AS total FROM term_hierarchies th WHERE th.hierarchy_code = ? AND ${where}`,
+                [hierarchy.code, ...params]
+            );
+            const rows = await this.db.all(
+                `SELECT ${columns} ${from}
+                 WHERE th.hierarchy_code = ? AND ${where}
+                 ORDER BY th.term_order, th.term_code
+                 LIMIT ?`,
+                [hierarchy.code, ...params, limit]
+            );
+            return { total, returned: rows.length, truncated: rows.length < total, items: rows.map(entry) };
+        };
+
+        return {
+            term: entry(self),
+            hierarchy: {
+                code: hierarchy.code,
+                label: hierarchy.label,
+                facetGroup: hierarchy.facetGroup || null,
+                requested
+            },
+            path: ancestors.map(({ depth, ...row }) => entry(row)),
+            siblings: await list('th.parent_code = ? AND th.term_code != ?', [self.parentCode, termCode]),
+            children: await list('th.parent_code = ?', [termCode])
         };
     }
 
